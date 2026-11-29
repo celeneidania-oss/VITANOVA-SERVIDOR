@@ -1,4 +1,4 @@
-
+from flask import send_from_directory
 import os
 import json
 import base64
@@ -79,4 +79,9 @@ def buscar_musica():
         "spotify": "https://open.spotify.com/search/" + busqueda,
         "youtube": "https://www.youtube.com/results?search_query=" + busqueda
     })
-
+@app.route("/musica")
+def pagina_musica():
+    return send_from_directory(
+        os.path.dirname(os.path.abspath(__file__)),
+        "musica.html"
+    )
