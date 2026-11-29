@@ -43,7 +43,12 @@ iframe {
 <h2>Mi reproductor</h2>
 
 <input id="enlace"
-placeholder="Pega un enlace de Spotify o YouTube">
+placeholder="Escribe el nombre de una canción">
+
+<button onclick="buscarMusica()">BUSCAR</button>
+
+<div id="resultados"></div>
+<div id="reproductor"></div>
 
 <br>
 
@@ -105,4 +110,52 @@ function cargarYouTube() {
 </script>
 
 </body>
-</html>
+</html>\
+
+async function buscarMusica() {
+  const consulta = document.getElementById("enlace").value.trim();
+
+  if (!consulta) {
+    alert("Escribe el nombre de una canción");
+    return;
+  }
+
+  try {
+    const respuesta = await fetch(
+      "/musica/buscar?q=" + encodeURIComponent(consulta)
+    );
+
+    const datos = await respuesta.json();
+
+    if (!respuesta.ok) {
+      throw new Error(datos.error || "No se pudo buscar");
+    }
+
+    document.getElementById("resultados").innerHTML = `
+      <h3>Resultados para: ${consulta}</h3>
+      <button onclick="cargarEnlace('spotify')">
+        Abrir reproductor Spotify
+      </button>
+      <button onclick="cargarEnlace('youtube')">
+        Abrir reproductor YouTube
+      </button>
+    `;
+
+    window.enlacesMusica = datos;
+
+  } catch (error) {
+    alert("Error al buscar: " + error.message);
+  }
+}
+
+function cargarEnlace(plataforma) {
+  const enlace = window.enlacesMusica[plataforma];
+  document.getElementById("enlace").value = enlace;
+
+  if (plataforma === "spotify") {
+    cargarSpotify();
+  } else {
+    cargarYouTube();
+  }
+}
+
