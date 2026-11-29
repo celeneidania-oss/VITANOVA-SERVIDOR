@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vitanova Música</title>
+
 <style>
 body {
   font-family: Arial, sans-serif;
@@ -13,12 +14,14 @@ body {
   padding: 16px;
   text-align: center;
 }
+
 input {
   width: 90%;
   padding: 12px;
   border: 1px solid #16a085;
   border-radius: 10px;
 }
+
 button {
   padding: 12px;
   margin: 6px;
@@ -26,31 +29,40 @@ button {
   border-radius: 10px;
   background: #16a085;
   color: white;
+  cursor: pointer;
 }
+
 iframe {
   width: 100%;
   border: 0;
   border-radius: 12px;
   margin-top: 12px;
 }
+
 #spotify { height: 352px; }
 #youtube { height: 250px; }
+
+a {
+  color: #087d67;
+}
 </style>
 </head>
+
 <body>
 
 <h1>VITANOVA 🎵</h1>
 <h2>Mi reproductor</h2>
 
 <input id="enlace"
-placeholder="Escribe el nombre de una canción">
+placeholder="Escribe una canción o pega un enlace">
+
+<br>
 
 <button onclick="buscarMusica()">BUSCAR</button>
 
 <div id="resultados"></div>
-<div id="reproductor"></div>
 
-<br>
+<h3>Reproducir canción</h3>
 
 <button onclick="cargarSpotify()">Spotify</button>
 <button onclick="cargarYouTube()">YouTube</button>
@@ -58,62 +70,13 @@ placeholder="Escribe el nombre de una canción">
 <div id="reproductor"></div>
 
 <script>
-function cargarSpotify() {
-  const valor = document.getElementById("enlace").value.trim();
 
-  try {
-    const url = new URL(valor);
-    if (url.hostname !== "open.spotify.com") throw Error();
-
-    const embed = "https://open.spotify.com/embed" +
-      url.pathname + url.search;
-
-    document.getElementById("reproductor").innerHTML =
-      '<iframe id="spotify" src="' + embed +
-      '" allow="autoplay; encrypted-media; fullscreen"></iframe>';
-  } catch {
-    alert("Pega un enlace válido de Spotify.");
-  }
-}
-
-function cargarYouTube() {
-  const valor = document.getElementById("enlace").value.trim();
-
-  try {
-    const url = new URL(valor);
-    let id = "";
-
-    if (url.hostname === "youtu.be") {
-      id = url.pathname.slice(1);
-    } else if (
-      url.hostname === "www.youtube.com" ||
-      url.hostname === "youtube.com" ||
-      url.hostname === "m.youtube.com"
-    ) {
-      id = url.searchParams.get("v") || "";
-      if (!id && url.pathname.startsWith("/shorts/")) {
-        id = url.pathname.split("/")[2];
-      }
-    }
-
-    if (!/^[a-zA-Z0-9_-]{11}$/.test(id)) throw Error();
-
-    document.getElementById("reproductor").innerHTML =
-      '<iframe id="youtube" ' +
-      'src="https://www.youtube.com/embed/' + id +
-      '" allow="encrypted-media; picture-in-picture" ' +
-      'allowfullscreen></iframe>';
-  } catch {
-    alert("Pega un enlace válido de YouTube.");
-  }
-}
-</script>
-
-</body>
-</html>\
+let enlacesMusica = {};
 
 async function buscarMusica() {
-  const consulta = document.getElementById("enlace").value.trim();
+
+  const consulta =
+    document.getElementById("enlace").value.trim();
 
   if (!consulta) {
     alert("Escribe el nombre de una canción");
@@ -121,41 +84,115 @@ async function buscarMusica() {
   }
 
   try {
+
     const respuesta = await fetch(
-      "/musica/buscar?q=" + encodeURIComponent(consulta)
+      "/musica/buscar?q=" +
+      encodeURIComponent(consulta)
     );
 
     const datos = await respuesta.json();
 
     if (!respuesta.ok) {
-      throw new Error(datos.error || "No se pudo buscar");
+      throw new Error(datos.error || "Error al buscar");
     }
 
-    document.getElementById("resultados").innerHTML = `
-      <h3>Resultados para: ${consulta}</h3>
-      <button onclick="cargarEnlace('spotify')">
-        Abrir reproductor Spotify
-      </button>
-      <button onclick="cargarEnlace('youtube')">
-        Abrir reproductor YouTube
-      </button>
-    `;
+    enlacesMusica = datos;
 
-    window.enlacesMusica = datos;
+    const resultados =
+      document.getElementById("resultados");
+
+    resultados.replaceChildren();
+
+    const titulo = document.createElement("h3");
+    titulo.textContent = "Resultados para: " + consulta;
+    resultados.appendChild(titulo);
+
+    const spotify = document.createElement("a");
+    spotify.href = datos.spotify;
+    spotify.target = "_blank";
+    spotify.rel = "noopener";
+    spotify.textContent = "Buscar en Spotify";
+
+    const youtube = document.createElement("a");
+    youtube.href = datos.youtube;
+    youtube.target = "_blank";
+    youtube.rel = "noopener";
+    youtube.textContent = "Buscar en YouTube";
+
+    resultados.appendChild(spotify);
+    resultados.appendChild(document.createElement("br"));
+    resultados.appendChild(youtube);
 
   } catch (error) {
     alert("Error al buscar: " + error.message);
   }
 }
 
-function cargarEnlace(plataforma) {
-  const enlace = window.enlacesMusica[plataforma];
-  document.getElementById("enlace").value = enlace;
+function cargarSpotify() {
 
-  if (plataforma === "spotify") {
-    cargarSpotify();
-  } else {
-    cargarYouTube();
+  const valor =
+    document.getElementById("enlace").value.trim();
+
+  try {
+
+    const url = new URL(valor);
+
+    if (url.hostname !== "open.spotify.com") {
+      throw Error();
+    }
+
+    const embed =
+      "https://open.spotify.com/embed" +
+      url.pathname + url.search;
+
+    document.getElementById("reproductor").innerHTML =
+      '<iframe id="spotify" src="' + embed +
+      '" allow="autoplay; encrypted-media; fullscreen"></iframe>';
+
+  } catch {
+    alert("Pega un enlace directo de una canción, álbum o playlist de Spotify.");
   }
 }
 
+function cargarYouTube() {
+
+  const valor =
+    document.getElementById("enlace").value.trim();
+
+  try {
+
+    const url = new URL(valor);
+    let id = "";
+
+    if (url.hostname === "youtu.be") {
+      id = url.pathname.slice(1);
+    } else if (
+      ["www.youtube.com", "youtube.com",
+       "m.youtube.com"].includes(url.hostname)
+    ) {
+      id = url.searchParams.get("v") || "";
+
+      if (!id && url.pathname.startsWith("/shorts/")) {
+        id = url.pathname.split("/")[2];
+      }
+    }
+
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(id)) {
+      throw Error();
+    }
+
+    document.getElementById("reproductor").innerHTML =
+      '<iframe id="youtube" ' +
+      'src="https://www.youtube.com/embed/' + id +
+      '" allow="encrypted-media; picture-in-picture" ' +
+      'allowfullscreen></iframe>';
+
+  } catch {
+    alert("Pega el enlace directo de un video de YouTube.");
+  }
+}
+
+</script>
+
+</body>
+</html>
