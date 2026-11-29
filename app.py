@@ -63,3 +63,20 @@ def analizar():
         return jsonify({
             "error": "No se pudo analizar la imagen"
         }), 500
+        
+from urllib.parse import quote_plus
+
+@app.route("/musica/buscar", methods=["GET"])
+def buscar_musica():
+    consulta = request.args.get("q", "").strip()
+
+    if not consulta:
+        return jsonify({"error": "Escribe una canción"}), 400
+
+    busqueda = quote_plus(consulta)
+
+    return jsonify({
+        "spotify": "https://open.spotify.com/search/" + busqueda,
+        "youtube": "https://www.youtube.com/results?search_query=" + busqueda
+    })
+
