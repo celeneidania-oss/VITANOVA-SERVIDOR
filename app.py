@@ -92,8 +92,23 @@ def buscar_musica():
         )
 
         if respuesta.status_code != 200:
-            app.logger.error("YouTube: %s", respuesta.text)
-            return jsonify({"error": "Error al buscar canciones"}), 502
+    try:
+        detalle = respuesta.json().get("error", {}).get(
+            "message", "Google no explicó el error"
+        )
+    except ValueError:
+        detalle = "Respuesta no válida de Google"
+
+    app.logger.error(
+        "YouTube API error %s: %s",
+        respuesta.status_code,
+        detalle
+    )
+
+    return jsonify({
+        "error": "Error al buscar canciones",
+        "detalle": detalle
+    }), 502
 
         datos = respuesta.json()
         canciones = []
