@@ -65,7 +65,6 @@ def analizar():
         }), 500
         
 from urllib.parse import quote_plus
-
 @app.route("/musica/buscar", methods=["GET"])
 def buscar_musica():
     consulta = request.args.get("q", "").strip()
@@ -73,11 +72,48 @@ def buscar_musica():
     if not consulta:
         return jsonify({"error": "Escribe una canción"}), 400
 
-    busqueda = quote_plus(consulta)
+    api_key = os.environ.get("YOUTUBE_API_KEY")
 
-    return jsonify({
-        "spotify": "https://open.spotify.com/search/" + busqueda,
-        "youtube": "https://www.youtube.com/results?search_query=" + busqueda
+    if not api_key:
+        return jsonify({"error": "Falta configurar la API"}), 500
+
+    try:
+        respuesta = requests.get(
+            "https://www.googleapis.com/youtube/v3/search",
+            params={
+                "part": "snippet",
+                "q": consulta,
+                "type": "video",
+                "maxResults": 10,
+                "key": api_key
+            },
+            timeout=20
+        )
+
+        if respuesta.status_code != 200:
+            app.logger.error("YouTube: %s", respuesta.text)
+            return jsonify({"error": "Error al buscar canciones"}), 502
+
+        datos = respuesta.json()
+        canciones = []
+
+        for item in datos.get("items", []):
+            video_id = item["id"]["videoId"]
+            snippet = item["snippet"]
+
+            canciones.append({
+                "titulo": snippet["title"],
+                "canal": snippet["channelTitle"],
+                "video_id": video_id,
+                "url": "https://www.youtube.com/watch?v=" + video_id,
+                "reproductor": "https://www.youtube.com/embed/" + video_id
+            })
+
+        return jsonify({"canciones": canciones})
+
+    except requests.RequestException:
+        app.logger.exception("Error de conexión con YouTube")
+        return jsonify({"error": "No se pudo conectar con YouTube"}), 502
     })
 @app.route("/musica")
 def pagina_musica():
