@@ -2,6 +2,7 @@ from flask import send_from_directory
 import os
 import json
 import base64
+import requests
 from flask import Flask, request, jsonify
 from openai import OpenAI
 
