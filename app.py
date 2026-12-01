@@ -115,7 +115,7 @@ def buscar_musica():
     except requests.RequestException:
         app.logger.exception("Error de conexión con YouTube")
         return jsonify({"error": "No se pudo conectar con YouTube"}), 502
-    })
+
 @app.route("/musica")
 def pagina_musica():
     return send_from_directory(
