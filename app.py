@@ -1,4 +1,4 @@
-\
+
 import os
 import json
 import base64
@@ -11,7 +11,7 @@ app = Flask(__name__)
 
 
 # =====================================
-# INICIO DEL SERVIDOR
+# INICIO DE VITANOVA
 # =====================================
 
 @app.route("/")
@@ -20,11 +20,12 @@ def inicio():
 
 
 # =====================================
-# ESCANEAR COMIDA CON INTELIGENCIA ARTIFICIAL
+# ESCANEAR COMIDA CON IA
 # =====================================
 
 @app.route("/analizar", methods=["POST"])
 def analizar():
+
     imagen = request.get_data()
 
     if not imagen:
@@ -56,11 +57,11 @@ def analizar():
                         "type": "input_text",
                         "text": (
                             "Observa esta comida. Devuelve únicamente "
-                            "un objeto JSON válido con las claves "
-                            "alimento, calorias, carbohidratos, "
-                            "proteinas y grasas. Estima los nutrientes "
-                            "de la porción visible. Usa números para "
-                            "los nutrientes y aclara que son aproximados."
+                            "un objeto JSON con las claves alimento, "
+                            "calorias, carbohidratos, proteinas y grasas. "
+                            "Estima los nutrientes de la porción visible. "
+                            "Usa números para los nutrientes y aclara "
+                            "que son aproximados."
                         )
                     },
                     {
@@ -72,11 +73,10 @@ def analizar():
         )
 
         datos = json.loads(respuesta.output_text)
-
         return jsonify(datos)
 
     except Exception:
-        app.logger.exception("Error al analizar la imagen")
+        app.logger.exception("Error al analizar comida")
 
         return jsonify({
             "error": "No se pudo analizar la imagen"
@@ -84,7 +84,7 @@ def analizar():
 
 
 # =====================================
-# BUSCADOR DE CANCIONES DE YOUTUBE
+# BUSCADOR DE YOUTUBE
 # =====================================
 
 @app.route("/musica/buscar", methods=["GET"])
@@ -105,6 +105,7 @@ def buscar_musica():
         }), 500
 
     try:
+
         respuesta = requests.get(
             "https://www.googleapis.com/youtube/v3/search",
             params={
@@ -117,44 +118,69 @@ def buscar_musica():
             timeout=20
         )
 
+        try:
+            datos = respuesta.json()
+        except ValueError:
+            return jsonify({
+                "error": "Google devolvió una respuesta no válida"
+            }), 502
+
+        # Mostrar el motivo real si Google rechaza la búsqueda
+
         if respuesta.status_code != 200:
 
-            try:
-                error_google = respuesta.json()
+            error_google = datos.get("error", {})
+            errores = error_google.get("errors", [])
 
-                detalle = error_google.get(
-                    "error", {}
-                ).get(
-                    "message",
-                    "Google no explicó el error"
+            razon = "no_especificado"
+
+            if errores:
+                razon = errores[0].get(
+                    "reason",
+                    "no_especificado"
                 )
 
-            except (ValueError, AttributeError):
-                detalle = "Respuesta no válida de Google"
+            # Algunas respuestas de Google incluyen más detalles
+            for detalle_error in error_google.get("details", []):
+                if isinstance(detalle_error, dict):
+                    if detalle_error.get("reason"):
+                        razon = detalle_error["reason"]
+
+            mensaje = error_google.get(
+                "message",
+                "Google no explicó el error"
+            )
 
             app.logger.error(
-                "YouTube API error %s: %s",
+                "YouTube HTTP %s | razon=%s | %s",
                 respuesta.status_code,
-                detalle
+                razon,
+                mensaje
             )
 
             return jsonify({
-                "error": "Error al buscar canciones",
-                "detalle": detalle
+                "error": "Google rechazó la búsqueda",
+                "codigo_http": respuesta.status_code,
+                "razon_google": razon,
+                "detalle": mensaje
             }), 502
 
-        datos = respuesta.json()
+        # Crear la lista de canciones
 
         canciones = []
 
         for item in datos.get("items", []):
 
-            video_id = item["id"]["videoId"]
-            snippet = item["snippet"]
+            video_id = item.get("id", {}).get("videoId")
+
+            if not video_id:
+                continue
+
+            snippet = item.get("snippet", {})
 
             canciones.append({
-                "titulo": snippet["title"],
-                "canal": snippet["channelTitle"],
+                "titulo": snippet.get("title", "Sin título"),
+                "canal": snippet.get("channelTitle", "Desconocido"),
                 "video_id": video_id,
                 "url": (
                     "https://www.youtube.com/watch?v="
@@ -171,9 +197,7 @@ def buscar_musica():
         })
 
     except requests.RequestException:
-        app.logger.exception(
-            "Error de conexión con YouTube"
-        )
+        app.logger.exception("Error de conexión con YouTube")
 
         return jsonify({
             "error": "No se pudo conectar con YouTube"
