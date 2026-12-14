@@ -7,8 +7,12 @@
 <title>Vitanova Música</title>
 
 <style>
+* {
+    box-sizing: border-box;
+}
 
 body {
+    margin: 0;
     background: #EAFDDF;
     color: #145C20;
     font-family: Arial, sans-serif;
@@ -16,11 +20,35 @@ body {
 
 header {
     background: #D4F4D4;
-    color: #145C20;
+    padding: 18px;
+    text-align: center;
+    border-bottom: 3px solid #65D957;
 }
 
 h1, h2, h3 {
     color: #087B20;
+}
+
+main {
+    max-width: 650px;
+    margin: auto;
+    padding: 15px;
+}
+
+.seccion {
+    background: #D4F4D4;
+    padding: 16px;
+    border-radius: 15px;
+    margin-bottom: 18px;
+}
+
+input {
+    width: 100%;
+    padding: 12px;
+    border: 2px solid #65D957;
+    border-radius: 10px;
+    margin: 7px 0;
+    font-size: 15px;
 }
 
 button {
@@ -28,169 +56,537 @@ button {
     color: white;
     border: none;
     border-radius: 12px;
-    padding: 12px 20px;
+    padding: 11px 15px;
+    margin: 4px;
+    cursor: pointer;
+    font-weight: bold;
 }
 
-input {
-    background: #FFFFFF;
-    border: 2px solid #65D957;
-    border-radius: 10px;
+button:hover {
+    background: #12652A;
+}
+
+button.eliminar {
+    background: #9B4545;
+}
+
+.resultado, .cancion {
+    background: #F7FFF2;
+    border: 1px solid #A5D9A5;
+    border-radius: 12px;
     padding: 12px;
+    margin: 9px 0;
+    overflow-wrap: anywhere;
 }
 
-.player, .reproductor {
-    background: #D4F4D4;
-    border-radius: 15px;
-    padding: 15px;
+a {
+    color: #087B20;
+    font-weight: bold;
+}
+
+#reproductor {
+    background: #EAFDDF;
+    padding: 10px;
+    border-radius: 14px;
+    text-align: center;
 }
 
 iframe {
+    width: 100%;
+    border: none;
     border-radius: 12px;
-    max-width: 100%;
 }
 
+.controles {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 5px;
+}
 
-<h1>VITANOVA 🎵</h1>
-<h2>Mi reproductor</h2>
+.vacio {
+    text-align: center;
+    color: #568056;
+}
 
-<input id="enlace"
-placeholder="Escribe una canción o pega un enlace">
+footer {
+    text-align: center;
+    padding: 20px;
+    color: #087B20;
+}
+</style>
+</head>
 
-<br>
+<body>
 
-<button onclick="buscarMusica()">BUSCAR</button>
+<header>
+    <h1>VITANOVA 🎵</h1>
+    <h2>Mi reproductor</h2>
+    <p>¡Tu música, tu momento! 💚</p>
+</header>
+
+<main>
+
+<!-- BUSCAR CANCIONES -->
+<section class="seccion">
+
+<h3>🔎 Buscar canciones</h3>
+
+<input
+    id="enlace"
+    placeholder="Escribe una canción o artista">
+
+<button onclick="buscarMusica()">
+    🔎 BUSCAR
+</button>
 
 <div id="resultados"></div>
 
-<h3>Reproducir canción</h3>
+</section>
 
-<button onclick="cargarSpotify()">Spotify</button>
-<button onclick="cargarYouTube()">YouTube</button>
+<!-- AGREGAR A PLAYLIST -->
+<section class="seccion">
 
-<div id="reproductor"></div>
+<h3>➕ Agregar a mi playlist</h3>
+
+<p>Introduce un enlace directo de Spotify o YouTube.</p>
+
+<input
+    id="nuevoEnlace"
+    placeholder="Pega aquí el enlace de la canción">
+
+<input
+    id="nombreCancion"
+    placeholder="Nombre de la canción (opcional)">
+
+<button onclick="agregarCancion()">
+    ➕ AGREGAR CANCIÓN
+</button>
+
+</section>
+
+<!-- PLAYLIST -->
+<section class="seccion">
+
+<h3>🎶 Mi playlist</h3>
+
+<div id="listaCanciones"></div>
+
+</section>
+
+<!-- REPRODUCTOR -->
+<section class="seccion">
+
+<h3>🎧 Reproductor</h3>
+
+<div id="reproductor">
+    <p class="vacio">
+        Selecciona una canción de tu playlist.
+    </p>
+</div>
+
+<div class="controles">
+    <button onclick="anterior()">⏮ Anterior</button>
+    <button onclick="reiniciar()">↻ Reiniciar</button>
+    <button onclick="siguiente()">Siguiente ⏭</button>
+</div>
+
+<p class="vacio">
+    Puedes pausar y continuar desde los controles
+    del reproductor integrado.
+</p>
+
+</section>
+
+</main>
+
+<footer>
+    🐾 Vitanova | Cuida tu cuerpo y disfruta tu música 💚
+</footer>
 
 <script>
 
-let enlacesMusica = {};
+// PLAYLIST GUARDADA
+
+let playlist = [];
+
+let indiceActual = -1;
+
+// CARGAR CANCIONES GUARDADAS
+
+function cargarPlaylistGuardada() {
+
+    try {
+        playlist = JSON.parse(
+            localStorage.getItem("vitanova_playlist")
+        ) || [];
+
+        if (!Array.isArray(playlist)) {
+            playlist = [];
+        }
+    } catch {
+        playlist = [];
+    }
+
+    mostrarPlaylist();
+}
+
+// GUARDAR PLAYLIST
+
+function guardarPlaylist() {
+
+    localStorage.setItem(
+        "vitanova_playlist",
+        JSON.stringify(playlist)
+    );
+
+}
+
+// BUSCAR CANCIONES
 
 async function buscarMusica() {
 
-  const consulta =
-    document.getElementById("enlace").value.trim();
+    const consulta = document
+        .getElementById("enlace")
+        .value.trim();
 
-  if (!consulta) {
-    alert("Escribe el nombre de una canción");
-    return;
-  }
-
-  try {
-
-    const respuesta = await fetch(
-      "/musica/buscar?q=" +
-      encodeURIComponent(consulta)
-    );
-
-    const datos = await respuesta.json();
-
-    if (!respuesta.ok) {
-      throw new Error(datos.error || "Error al buscar");
+    if (!consulta) {
+        alert("Escribe una canción o artista.");
+        return;
     }
 
-    enlacesMusica = datos;
+    const resultados = document.getElementById("resultados");
 
-    const resultados =
-      document.getElementById("resultados");
+    resultados.textContent = "Buscando...";
 
-    resultados.replaceChildren();
+    try {
+
+        const respuesta = await fetch(
+            "/musica/buscar?q=" +
+            encodeURIComponent(consulta)
+        );
+
+        const datos = await respuesta.json();
+
+        if (!respuesta.ok) {
+            throw new Error(datos.error || "Error al buscar");
+        }
+
+        resultados.replaceChildren();
+
+        const titulo = document.createElement("h3");
+        titulo.textContent = "Resultados para: " + consulta;
+        resultados.appendChild(titulo);
+
+        const spotify = document.createElement("a");
+        spotify.href = datos.spotify;
+        spotify.target = "_blank";
+        spotify.rel = "noopener";
+        spotify.textContent = "🎵 Buscar en Spotify";
+
+        const youtube = document.createElement("a");
+        youtube.href = datos.youtube;
+        youtube.target = "_blank";
+        youtube.rel = "noopener";
+        youtube.textContent = "▶ Buscar en YouTube";
+
+        resultados.appendChild(spotify);
+        resultados.appendChild(document.createElement("br"));
+        resultados.appendChild(youtube);
+
+        const aviso = document.createElement("p");
+        aviso.textContent =
+            "Abre el resultado y copia el enlace de la canción para agregarla a tu playlist.";
+        resultados.appendChild(aviso);
+
+    } catch (error) {
+
+        resultados.textContent =
+            "Error al buscar: " + error.message;
+
+    }
+}
+
+// IDENTIFICAR ENLACES
+
+function identificarCancion(valor) {
+
+    try {
+
+        const url = new URL(valor);
+
+        if (url.protocol !== "https:") {
+            return null;
+        }
+
+        if (url.hostname === "open.spotify.com") {
+
+            const partes = url.pathname.split("/").filter(Boolean);
+
+            if (
+                partes.length >= 2 &&
+                ["track", "album", "playlist", "episode"].includes(partes[0])
+            ) {
+                return {
+                    tipo: "spotify",
+                    enlace: url.origin + "/" + partes.slice(0, 2).join("/")
+                };
+            }
+
+        }
+
+        if (
+            ["youtube.com", "www.youtube.com",
+             "m.youtube.com"].includes(url.hostname) ||
+            url.hostname === "youtu.be"
+        ) {
+
+            let id = "";
+
+            if (url.hostname === "youtu.be") {
+                id = url.pathname.slice(1).split("/")[0];
+            } else {
+                id = url.searchParams.get("v") || "";
+
+                if (!id && url.pathname.startsWith("/shorts/")) {
+                    id = url.pathname.split("/")[2] || "";
+                }
+            }
+
+            if (/^[a-zA-Z0-9_-]{11}$/.test(id)) {
+                return {
+                    tipo: "youtube",
+                    enlace: "https://www.youtube.com/watch?v=" + id
+                };
+            }
+        }
+
+    } catch (error) {
+        return null;
+    }
+
+    return null;
+}
+
+// AGREGAR CANCIÓN
+
+function agregarCancion() {
+
+    const valor = document
+        .getElementById("nuevoEnlace")
+        .value.trim();
+
+    const nombre = document
+        .getElementById("nombreCancion")
+        .value.trim();
+
+    if (!valor) {
+        alert("Pega el enlace de una canción.");
+        return;
+    }
+
+    const cancion = identificarCancion(valor);
+
+    if (!cancion) {
+        alert("Enlace no válido. Utiliza una canción de Spotify o un video de YouTube.");
+        return;
+    }
+
+    if (playlist.some(item => item.enlace === cancion.enlace)) {
+        alert("Esta canción ya está en tu playlist.");
+        return;
+    }
+
+    playlist.push({
+        nombre: nombre || "Mi canción " + (playlist.length + 1),
+        tipo: cancion.tipo,
+        enlace: cancion.enlace
+    });
+
+    guardarPlaylist();
+    mostrarPlaylist();
+
+    document.getElementById("nuevoEnlace").value = "";
+    document.getElementById("nombreCancion").value = "";
+
+    alert("¡Canción agregada a tu playlist! 💚");
+}
+
+// MOSTRAR PLAYLIST
+
+function mostrarPlaylist() {
+
+    const contenedor = document.getElementById("listaCanciones");
+
+    contenedor.replaceChildren();
+
+    if (playlist.length === 0) {
+
+        const texto = document.createElement("p");
+        texto.className = "vacio";
+        texto.textContent = "Todavía no tienes canciones. ¡Agrega tu primera canción! 🎵";
+
+        contenedor.appendChild(texto);
+        return;
+    }
+
+    playlist.forEach((cancion, indice) => {
+
+        const tarjeta = document.createElement("div");
+        tarjeta.className = "cancion";
+
+        const nombre = document.createElement("strong");
+        nombre.textContent = cancion.nombre;
+
+        const tipo = document.createElement("p");
+        tipo.textContent = cancion.tipo === "spotify"
+            ? "🎵 Spotify"
+            : "▶ YouTube";
+
+        const reproducir = document.createElement("button");
+        reproducir.textContent = "▶ Reproducir";
+        reproducir.onclick = () => reproducirCancion(indice);
+
+        const eliminar = document.createElement("button");
+        eliminar.className = "eliminar";
+        eliminar.textContent = "🗑 Eliminar";
+        eliminar.onclick = () => eliminarCancion(indice);
+
+        tarjeta.appendChild(nombre);
+        tarjeta.appendChild(tipo);
+        tarjeta.appendChild(reproducir);
+        tarjeta.appendChild(eliminar);
+
+        contenedor.appendChild(tarjeta);
+
+    });
+
+}
+
+// REPRODUCIR CANCIÓN
+
+function reproducirCancion(indice) {
+
+    if (indice < 0 || indice >= playlist.length) return;
+
+    indiceActual = indice;
+
+    const cancion = playlist[indice];
+
+    const reproductor = document.getElementById("reproductor");
+    reproductor.replaceChildren();
 
     const titulo = document.createElement("h3");
-    titulo.textContent = "Resultados para: " + consulta;
-    resultados.appendChild(titulo);
+    titulo.textContent = cancion.nombre;
 
-    const spotify = document.createElement("a");
-    spotify.href = datos.spotify;
-    spotify.target = "_blank";
-    spotify.rel = "noopener";
-    spotify.textContent = "Buscar en Spotify";
+    const iframe = document.createElement("iframe");
 
-    const youtube = document.createElement("a");
-    youtube.href = datos.youtube;
-    youtube.target = "_blank";
-    youtube.rel = "noopener";
-    youtube.textContent = "Buscar en YouTube";
+    iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    iframe.allowFullscreen = true;
 
-    resultados.appendChild(spotify);
-    resultados.appendChild(document.createElement("br"));
-    resultados.appendChild(youtube);
+    if (cancion.tipo === "spotify") {
 
-  } catch (error) {
-    alert("Error al buscar: " + error.message);
-  }
-}
+        const url = new URL(cancion.enlace);
 
-function cargarSpotify() {
+        iframe.src =
+            "https://open.spotify.com/embed" +
+            url.pathname;
 
-  const valor =
-    document.getElementById("enlace").value.trim();
+        iframe.height = "352";
 
-  try {
+    } else {
 
-    const url = new URL(valor);
+        const datos = identificarCancion(cancion.enlace);
 
-    if (url.hostname !== "open.spotify.com") {
-      throw Error();
+        if (!datos) return;
+
+        const videoId = new URL(datos.enlace).searchParams.get("v");
+
+        iframe.src =
+            "https://www.youtube.com/embed/" + videoId +
+            "?playsinline=1";
+
+        iframe.height = "250";
+
     }
 
-    const embed =
-      "https://open.spotify.com/embed" +
-      url.pathname + url.search;
+    reproductor.appendChild(titulo);
+    reproductor.appendChild(iframe);
 
-    document.getElementById("reproductor").innerHTML =
-      '<iframe id="spotify" src="' + embed +
-      '" allow="autoplay; encrypted-media; fullscreen"></iframe>';
+    mostrarPlaylist();
 
-  } catch {
-    alert("Pega un enlace directo de una canción, álbum o playlist de Spotify.");
-  }
 }
 
-function cargarYouTube() {
+// ELIMINAR CANCIÓN
 
-  const valor =
-    document.getElementById("enlace").value.trim();
+function eliminarCancion(indice) {
 
-  try {
+    if (!confirm("¿Quieres eliminar esta canción?")) return;
 
-    const url = new URL(valor);
-    let id = "";
+    playlist.splice(indice, 1);
 
-    if (url.hostname === "youtu.be") {
-      id = url.pathname.slice(1);
-    } else if (
-      ["www.youtube.com", "youtube.com",
-       "m.youtube.com"].includes(url.hostname)
-    ) {
-      id = url.searchParams.get("v") || "";
-
-      if (!id && url.pathname.startsWith("/shorts/")) {
-        id = url.pathname.split("/")[2];
-      }
+    if (indiceActual === indice) {
+        indiceActual = -1;
+        document.getElementById("reproductor").textContent =
+            "Selecciona otra canción para reproducir.";
+    } else if (indiceActual > indice) {
+        indiceActual--;
     }
 
-    if (!/^[a-zA-Z0-9_-]{11}$/.test(id)) {
-      throw Error();
-    }
+    guardarPlaylist();
+    mostrarPlaylist();
 
-    document.getElementById("reproductor").innerHTML =
-      '<iframe id="youtube" ' +
-      'src="https://www.youtube.com/embed/' + id +
-      '" allow="encrypted-media; picture-in-picture" ' +
-      'allowfullscreen></iframe>';
-
-  } catch {
-    alert("Pega el enlace directo de un video de YouTube.");
-  }
 }
+
+// CANCIÓN SIGUIENTE
+
+function siguiente() {
+
+    if (playlist.length === 0) {
+        alert("Tu playlist está vacía.");
+        return;
+    }
+
+    indiceActual = (indiceActual + 1) % playlist.length;
+
+    reproducirCancion(indiceActual);
+
+}
+
+// CANCIÓN ANTERIOR
+
+function anterior() {
+
+    if (playlist.length === 0) {
+        alert("Tu playlist está vacía.");
+        return;
+    }
+
+    indiceActual =
+        indiceActual <= 0
+        ? playlist.length - 1
+        : indiceActual - 1;
+
+    reproducirCancion(indiceActual);
+
+}
+
+// REINICIAR
+
+function reiniciar() {
+
+    if (indiceActual === -1) {
+        alert("Primero selecciona una canción.");
+        return;
+    }
+
+    reproducirCancion(indiceActual);
+
+}
+
+// INICIAR
+
+cargarPlaylistGuardada();
 
 </script>
 
