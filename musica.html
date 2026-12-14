@@ -1,697 +1,115 @@
 
-<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vitanova Música</title>
-
-<style>
-* {
-    box-sizing: border-box;
-}
-
-body {
-    margin: 0;
-    background: #EAFDDF;
-    color: #145C20;
-    font-family: Arial, sans-serif;
-}
-
-header {
-    background: #D4F4D4;
-    padding: 18px;
-    text-align: center;
-    border-bottom: 3px solid #65D957;
-}
-
-h1, h2, h3 {
-    color: #087B20;
-}
-
-main {
-    max-width: 650px;
-    margin: auto;
-    padding: 15px;
-}
-
-.seccion {
-    background: #D4F4D4;
-    padding: 16px;
-    border-radius: 15px;
-    margin-bottom: 18px;
-}
-
-input {
-    width: 100%;
-    padding: 12px;
-    border: 2px solid #65D957;
-    border-radius: 10px;
-    margin: 7px 0;
-    font-size: 15px;
-}
-
-button {
-    background: #087B20;
-    color: white;
-    border: none;
-    border-radius: 12px;
-    padding: 11px 15px;
-    margin: 4px;
-    cursor: pointer;
-    font-weight: bold;
-}
-
-button:hover {
-    background: #12652A;
-}
-
-button.eliminar {
-    background: #9B4545;
-}
-
-.resultado, .cancion {
-    background: #F7FFF2;
-    border: 1px solid #A5D9A5;
-    border-radius: 12px;
-    padding: 12px;
-    margin: 9px 0;
-    overflow-wrap: anywhere;
-}
-
-a {
-    color: #087B20;
-    font-weight: bold;
-}
-
-#reproductor {
-    background: #EAFDDF;
-    padding: 10px;
-    border-radius: 14px;
-    text-align: center;
-}
-
-iframe {
-    width: 100%;
-    border: none;
-    border-radius: 12px;
-}
-
-.controles {
-    display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 5px;
-}
-
-.vacio {
-    text-align: center;
-    color: #568056;
-}
-
-footer {
-    text-align: center;
-    padding: 20px;
-    color: #087B20;
-}
-</style>
-</head>
-
-<body>
-
-<header>
-    <h1>VITANOVA 🎵</h1>
-    <h2>Mi reproductor</h2>
-    <p>¡Tu música, tu momento! 💚</p>
-</header>
-
-<main>
-
-<!-- BUSCAR CANCIONES -->
-<section class="seccion">
-
-<h3>🔎 Buscar canciones</h3>
-
-<input
-    id="enlace"
-    placeholder="Escribe una canción o artista">
-
-<button onclick="buscarMusica()">
-    🔎 BUSCAR
-</button>
-
-<div id="resultados"></div>
-
-</section>
-
-<!-- AGREGAR A PLAYLIST -->
-<section class="seccion">
-
-<h3>➕ Agregar a mi playlist</h3>
-
-<p>Introduce un enlace directo de Spotify o YouTube.</p>
-
-<input
-    id="nuevoEnlace"
-    placeholder="Pega aquí el enlace de la canción">
-
-<input
-    id="nombreCancion"
-    placeholder="Nombre de la canción (opcional)">
-
-<button onclick="agregarCancion()">
-    ➕ AGREGAR CANCIÓN
-</button>
-
-</section>
-
-<!-- PLAYLIST -->
-<section class="seccion">
-
-<h3>🎶 Mi playlist</h3>
-
-<div id="listaCanciones"></div>
-
-</section>
-
-<!-- REPRODUCTOR -->
-<section class="seccion">
-
-<h3>🎧 Reproductor</h3>
-
-<div id="reproductor">
-    <p class="vacio">
-        Selecciona una canción de tu playlist.
-    </p>
-</div>
-
-<div class="controles">
-    <button onclick="anterior()">⏮ Anterior</button>
-    <button onclick="reiniciar()">↻ Reiniciar</button>
-    <button onclick="siguiente()">Siguiente ⏭</button>
-</div>
-
-<p class="vacio">
-    Puedes pausar y continuar desde los controles
-    del reproductor integrado.
-</p>
-
-</section>
-
-</main>
-
-<footer>
-    🐾 Vitanova | Cuida tu cuerpo y disfruta tu música 💚
-</footer>
-
-<script>
-
-// PLAYLIST
-
-let playlist = [];
-let indiceActual = -1;
-
-
-// CARGAR CANCIONES GUARDADAS
-
-function cargarPlaylistGuardada() {
-
-    try {
-        playlist = JSON.parse(
-            localStorage.getItem("vitanova_playlist")
-        ) || [];
-
-        if (!Array.isArray(playlist)) {
-            playlist = [];
-        }
-
-    } catch (error) {
-        playlist = [];
-    }
-
-    mostrarPlaylist();
-}
-
-
-// GUARDAR PLAYLIST
-
-function guardarPlaylist() {
-
-    try {
-        localStorage.setItem(
-            "vitanova_playlist",
-            JSON.stringify(playlist)
-        );
-    } catch (error) {
-        alert("No se pudo guardar la playlist en este navegador.");
-    }
-
-}
-
-
-// BUSCAR CANCIONES
-
-async function buscarMusica() {
-
-    const consulta = document
-        .getElementById("enlace")
-        .value.trim();
-
-    if (!consulta) {
-        alert("Escribe una canción o artista.");
-        return;
-    }
-
-    const resultados = document.getElementById("resultados");
-
-    resultados.textContent = "Buscando...";
-
-    try {
-
-        const respuesta = await fetch(
-            "/musica/buscar?q=" +
-            encodeURIComponent(consulta)
-        );
-
-        const datos = await respuesta.json();
-
-        if (!respuesta.ok) {
-            throw new Error(datos.error || "Error al buscar");
-        }
-
-        resultados.replaceChildren();
-
-        const titulo = document.createElement("h3");
-        titulo.textContent = "Resultados para: " + consulta;
-
-        const spotify = document.createElement("a");
-        spotify.href = datos.spotify;
-        spotify.target = "_blank";
-        spotify.rel = "noopener";
-        spotify.textContent = "🎵 Buscar en Spotify";
-
-        const youtube = document.createElement("a");
-        youtube.href = datos.youtube;
-        youtube.target = "_blank";
-        youtube.rel = "noopener";
-        youtube.textContent = "▶ Buscar en YouTube";
-
-        const aviso = document.createElement("p");
-        aviso.textContent =
-            "Abre una canción, copia su enlace individual y pégalo en Agregar a mi playlist.";
-
-        resultados.appendChild(titulo);
-        resultados.appendChild(spotify);
-        resultados.appendChild(document.createElement("br"));
-        resultados.appendChild(youtube);
-        resultados.appendChild(aviso);
-
-    } catch (error) {
-
-        resultados.textContent =
-            "Error al buscar: " + error.message;
-
-    }
-}
-
-
-// IDENTIFICAR ENLACES
-
-function identificarCancion(valor) {
-
-    try {
-
-        const url = new URL(valor.trim());
-
-        if (url.protocol !== "https:") {
-            return null;
-        }
-
-        // SPOTIFY
-
-        if (url.hostname === "open.spotify.com") {
-
-            const partes = url.pathname
-                .split("/")
-                .filter(Boolean);
-
-            // Reconocer enlaces con idioma /intl-es/
-
-            if (partes[0]?.startsWith("intl-")) {
-                partes.shift();
-            }
-
-            const tipos = [
-                "track",
-                "album",
-                "playlist",
-                "episode"
-            ];
-
-            if (
-                partes.length >= 2 &&
-                tipos.includes(partes[0]) &&
-                /^[a-zA-Z0-9]+$/.test(partes[1])
-            ) {
-
-                return {
-                    tipo: "spotify",
-                    enlace:
-                        "https://open.spotify.com/" +
-                        partes[0] + "/" + partes[1]
-                };
-
-            }
-        }
-
-
-        // YOUTUBE Y YOUTUBE MUSIC
-
-        if (
-            [
-                "youtube.com",
-                "www.youtube.com",
-                "m.youtube.com",
-                "music.youtube.com",
-                "youtu.be"
-            ].includes(url.hostname)
-        ) {
-
-            let id = "";
-
-            if (url.hostname === "youtu.be") {
-
-                id = url.pathname
-                    .split("/")
-                    .filter(Boolean)[0] || "";
-
-            } else {
-
-                id = url.searchParams.get("v") || "";
-
-                if (!id && url.pathname.startsWith("/shorts/")) {
-                    id = url.pathname.split("/")[2] || "";
-                }
-
-                if (!id && url.pathname.startsWith("/embed/")) {
-                    id = url.pathname.split("/")[2] || "";
-                }
-
-            }
-
-            if (/^[a-zA-Z0-9_-]{11}$/.test(id)) {
-
-                return {
-                    tipo: "youtube",
-                    enlace:
-                        "https://www.youtube.com/watch?v=" + id
-                };
-
-            }
-        }
-
-    } catch (error) {
-
-        return null;
-
-    }
-
-    return null;
-}
-
-
-// AGREGAR CANCIÓN
-
-function agregarCancion() {
-
-    const valor = document
-        .getElementById("nuevoEnlace")
-        .value.trim();
-
-    const nombre = document
-        .getElementById("nombreCancion")
-        .value.trim();
-
-    if (!valor) {
-        alert("Pega el enlace de una canción.");
-        return;
-    }
-
-    const cancion = identificarCancion(valor);
-
-    if (!cancion) {
-
-        alert(
-            "Enlace no válido. Utiliza un enlace individual de Spotify o YouTube."
-        );
-
-        return;
-    }
-
-    if (playlist.some(item => item.enlace === cancion.enlace)) {
-
-        alert("Esta canción ya está en tu playlist.");
-        return;
-
-    }
-
-    playlist.push({
-
-        nombre: nombre || "Mi canción " + (playlist.length + 1),
-
-        tipo: cancion.tipo,
-
-        enlace: cancion.enlace
-
-    });
-
-    guardarPlaylist();
-    mostrarPlaylist();
-
-    document.getElementById("nuevoEnlace").value = "";
-    document.getElementById("nombreCancion").value = "";
-
-    alert("¡Canción agregada a tu playlist! 💚");
-
-}
-
-
-// MOSTRAR PLAYLIST
-
-function mostrarPlaylist() {
-
-    const contenedor = document.getElementById("listaCanciones");
-
-    contenedor.replaceChildren();
-
-    if (playlist.length === 0) {
-
-        const texto = document.createElement("p");
-
-        texto.className = "vacio";
-
-        texto.textContent =
-            "Todavía no tienes canciones. ¡Agrega tu primera canción! 🎵";
-
-        contenedor.appendChild(texto);
-
-        return;
-    }
-
-    playlist.forEach((cancion, indice) => {
-
-        const tarjeta = document.createElement("div");
-        tarjeta.className = "cancion";
-
-        const nombre = document.createElement("strong");
-        nombre.textContent = cancion.nombre;
-
-        const tipo = document.createElement("p");
-
-        tipo.textContent = cancion.tipo === "spotify"
-            ? "🎵 Spotify"
-            : "▶ YouTube";
-
-        const reproducir = document.createElement("button");
-
-        reproducir.textContent = "▶ Reproducir";
-
-        reproducir.onclick = () => reproducirCancion(indice);
-
-        const eliminar = document.createElement("button");
-
-        eliminar.className = "eliminar";
-        eliminar.textContent = "🗑 Eliminar";
-
-        eliminar.onclick = () => eliminarCancion(indice);
-
-        tarjeta.appendChild(nombre);
-        tarjeta.appendChild(tipo);
-        tarjeta.appendChild(reproducir);
-        tarjeta.appendChild(eliminar);
-
-        contenedor.appendChild(tarjeta);
-
-    });
-
-}
-
-
-// REPRODUCIR CANCIÓN
-
-function reproducirCancion(indice) {
-
-    if (indice < 0 || indice >= playlist.length) {
-        return;
-    }
-
-    indiceActual = indice;
-
-    const cancion = playlist[indice];
-
-    const reproductor = document.getElementById("reproductor");
-
-    reproductor.replaceChildren();
-
-    const titulo = document.createElement("h3");
-
-    titulo.textContent = cancion.nombre;
-
-    const iframe = document.createElement("iframe");
-
-    iframe.allow =
-        "autoplay; encrypted-media; picture-in-picture; fullscreen";
-
-    iframe.allowFullscreen = true;
-
-    if (cancion.tipo === "spotify") {
-
-        const url = new URL(cancion.enlace);
-
-        iframe.src =
-            "https://open.spotify.com/embed" +
-            url.pathname;
-
-        iframe.height = "352";
-
-    } else {
-
-        const datos = identificarCancion(cancion.enlace);
-
-        if (!datos) {
-            alert("No se pudo reconocer el video.");
-            return;
-        }
-
-        const videoId = new URL(datos.enlace)
-            .searchParams.get("v");
-
-        iframe.src =
-            "https://www.youtube.com/embed/" +
-            videoId +
-            "?playsinline=1";
-
-        iframe.height = "250";
-
-    }
-
-    reproductor.appendChild(titulo);
-    reproductor.appendChild(iframe);
-
-    mostrarPlaylist();
-
-}
-
-
-// ELIMINAR CANCIÓN
-
-function eliminarCancion(indice) {
-
-    if (!confirm("¿Quieres eliminar esta canción?")) {
-        return;
-    }
-
-    playlist.splice(indice, 1);
-
-    if (indiceActual === indice) {
-
-        indiceActual = -1;
-
-        document.getElementById("reproductor").textContent =
-            "Selecciona otra canción para reproducir.";
-
-    } else if (indiceActual > indice) {
-
-        indiceActual--;
-
-    }
-
-    guardarPlaylist();
-    mostrarPlaylist();
-
-}
-
-
-// CANCIÓN SIGUIENTE
-
-function siguiente() {
-
-    if (playlist.length === 0) {
-
-        alert("Tu playlist está vacía.");
-        return;
-
-    }
-
-    indiceActual = (indiceActual + 1) % playlist.length;
-
-    reproducirCancion(indiceActual);
-
-}
-
-
-// CANCIÓN ANTERIOR
-
-function anterior() {
-
-    if (playlist.length === 0) {
-
-        alert("Tu playlist está vacía.");
-        return;
-
-    }
-
-    indiceActual =
-        indiceActual <= 0
-        ? playlist.length - 1
-        : indiceActual - 1;
-
-    reproducirCancion(indiceActual);
-
-}
-
-
-// REINICIAR
-
-function reiniciar() {
-
-    if (indiceActual === -1) {
-
-        alert("Primero selecciona una canción.");
-        return;
-
-    }
-
-    reproducirCancion(indiceActual);
-
-}
-
-
-// INICIAR
-
-cargarPlaylistGuardada();
-
-</script>
-
-</body>
-</html>
+from flask import Flask, request, jsonify, render_template
+import os
+import json
+import base64
+from urllib.parse import quote_plus
+from openai import OpenAI
+
+app = Flask(__name__)
+
+
+# PANTALLA PRINCIPAL
+@app.route("/")
+def inicio():
+    return "¡El servidor de VITANOVA está funcionando!"
+
+
+# ANALIZAR COMIDA
+@app.route("/analizar", methods=["POST"])
+def analizar():
+
+    imagen = request.get_data()
+
+    if not imagen:
+        return jsonify({
+            "error": "No se recibió ninguna imagen"
+        }), 400
+
+    tipo = request.headers.get("Content-Type", "")
+
+    if "image/png" in tipo:
+        formato = "image/png"
+    elif "image/webp" in tipo:
+        formato = "image/webp"
+    else:
+        formato = "image/jpeg"
+
+    foto = base64.b64encode(imagen).decode("utf-8")
+    imagen_url = f"data:{formato};base64,{foto}"
+
+    try:
+        cliente = OpenAI()
+
+        respuesta = cliente.responses.create(
+            model="gpt-5.5",
+            input=[{
+                "role": "user",
+                "content": [
+                    {
+                        "type": "input_text",
+                        "text": (
+                            "Observa esta comida. Devuelve únicamente "
+                            "un objeto JSON con las claves alimento, "
+                            "calorias, carbohidratos, proteinas y grasas. "
+                            "Estima los nutrientes de la porción visible. "
+                            "Usa números para los nutrientes y aclara "
+                            "que son aproximados."
+                        )
+                    },
+                    {
+                        "type": "input_image",
+                        "image_url": imagen_url
+                    }
+                ]
+            }]
+        )
+
+        datos = json.loads(respuesta.output_text)
+
+        return jsonify(datos)
+
+    except Exception:
+        app.logger.exception("Error al analizar la imagen")
+
+        return jsonify({
+            "error": "No se pudo analizar la imagen"
+        }), 500
+
+
+# PANTALLA DE MUSICA
+@app.route("/musica")
+def pagina_musica():
+    return render_template("musica.html")
+
+
+# BUSCAR MUSICA EN SPOTIFY Y YOUTUBE
+@app.route("/musica/buscar", methods=["GET"])
+def buscar_musica():
+
+    consulta = request.args.get("q", "").strip()
+
+    if not consulta:
+        return jsonify({
+            "error": "Escribe una canción"
+        }), 400
+
+    busqueda = quote_plus(consulta)
+
+    return jsonify({
+        "spotify": (
+            "https://open.spotify.com/search/" + busqueda
+        ),
+        "youtube": (
+            "https://www.youtube.com/results?search_query="
+            + busqueda
+        )
+    })
+
+
+# INICIAR SERVIDOR
+if __name__ == "__main__":
+    app.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 10000))
+    )
