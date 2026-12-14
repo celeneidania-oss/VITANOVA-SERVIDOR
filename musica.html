@@ -307,48 +307,76 @@ async function buscarMusica() {
     }
 }
 
+/
 // IDENTIFICAR ENLACES
 
 function identificarCancion(valor) {
-
     try {
-
-        const url = new URL(valor);
+        const url = new URL(valor.trim());
 
         if (url.protocol !== "https:") {
             return null;
         }
 
+        // SPOTIFY
         if (url.hostname === "open.spotify.com") {
 
-            const partes = url.pathname.split("/").filter(Boolean);
+            const partes = url.pathname
+                .split("/")
+                .filter(Boolean);
+
+            // Aceptar enlaces con idioma: /intl-es/track/...
+            if (partes[0]?.startsWith("intl-")) {
+                partes.shift();
+            }
+
+            const tipos = [
+                "track",
+                "album",
+                "playlist",
+                "episode"
+            ];
 
             if (
                 partes.length >= 2 &&
-                ["track", "album", "playlist", "episode"].includes(partes[0])
+                tipos.includes(partes[0]) &&
+                /^[a-zA-Z0-9]+$/.test(partes[1])
             ) {
                 return {
                     tipo: "spotify",
-                    enlace: url.origin + "/" + partes.slice(0, 2).join("/")
+                    enlace:
+                        "https://open.spotify.com/" +
+                        partes[0] + "/" + partes[1]
                 };
             }
-
         }
 
+        // YOUTUBE Y YOUTUBE MUSIC
         if (
-            ["youtube.com", "www.youtube.com",
-             "m.youtube.com"].includes(url.hostname) ||
-            url.hostname === "youtu.be"
+            [
+                "youtube.com",
+                "www.youtube.com",
+                "m.youtube.com",
+                "music.youtube.com",
+                "youtu.be"
+            ].includes(url.hostname)
         ) {
 
             let id = "";
 
             if (url.hostname === "youtu.be") {
-                id = url.pathname.slice(1).split("/")[0];
+                id = url.pathname
+                    .split("/")
+                    .filter(Boolean)[0] || "";
+
             } else {
                 id = url.searchParams.get("v") || "";
 
                 if (!id && url.pathname.startsWith("/shorts/")) {
+                    id = url.pathname.split("/")[2] || "";
+                }
+
+                if (!id && url.pathname.startsWith("/embed/")) {
                     id = url.pathname.split("/")[2] || "";
                 }
             }
@@ -356,7 +384,8 @@ function identificarCancion(valor) {
             if (/^[a-zA-Z0-9_-]{11}$/.test(id)) {
                 return {
                     tipo: "youtube",
-                    enlace: "https://www.youtube.com/watch?v=" + id
+                    enlace:
+                        "https://www.youtube.com/watch?v=" + id
                 };
             }
         }
@@ -367,6 +396,7 @@ function identificarCancion(valor) {
 
     return null;
 }
+
 
 // AGREGAR CANCIÓN
 
